@@ -1,0 +1,15 @@
+%FSLAX46Y46*%
+%MOMM*%
+%TF.GenerationSoftware,X68000-Next,make_board.py,1.0*%
+%TF.FileFunction,Profile,NP*%
+%TF.FilePolarity,Positive*%
+%LPD*%
+%ADD10C,0.1000*%
+G01*
+D10*
+X0Y0D02*
+X76200000Y0D01*
+X76200000Y34000000D01*
+X0Y34000000D01*
+X0Y0D01*
+M02*

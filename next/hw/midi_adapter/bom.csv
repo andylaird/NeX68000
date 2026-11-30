@@ -1,0 +1,6 @@
+Ref,Qty,Description,Part
+J3,1,"Female card-edge connector, 2 x 28 way (56), 0.1 in (2.54 mm) pitch, straddle mount for 1.6 mm PCB (a Spectrum expansion connector; often cut down from a longer one). Remove contact 5 on both rows and fit a polarising key there (a sliver of 1.6 mm PCB or plastic)",Retro suppliers sell these as 'ZX Spectrum edge connector'
+J1,1,"5-pin 180 degree DIN socket, right angle, PCB mount",Pro Signal PSG03463 (Farnell / CPC); the footprint is that part's
+"R1, R2",2,"220 ohm resistor, 0.25 W, axial (0207), 10.16 mm (0.4 in) lead spacing",any
+J2,0,"Optional: 1 x 3 pin header, 0.1 in, to wire a panel-mount DIN socket instead of J1 (J2-1 to DIN pin 4, J2-2 to DIN pin 2, J2-3 to DIN pin 5)",any
+-,2,"Optional: M3 nylon spacer / foot under the card's far corners, height to suit",any

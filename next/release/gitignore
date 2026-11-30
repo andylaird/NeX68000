@@ -1,0 +1,15 @@
+# build outputs
+next/build/
+synth/build/
+.Xil/
+*.jou
+*.log
+*.str
+# dependencies, fetched as BUILDING.md says
+upstream/
+next/third_party/
+# never commit ROMs
+MACHINES/X68000/*.BIN
+*.rom
+IPLROM*.DAT
+CGROM*.DAT
