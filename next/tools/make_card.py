@@ -28,7 +28,7 @@ import struct
 from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
-VERSION = "1.0"
+VERSION = "1.1"
 CG_SIZE, IPL_SIZE = 0xC0000, 0x20000
 CG_PAGE, IPL_PAGE = 192, 240
 
@@ -70,15 +70,17 @@ def main():
            f"resource=IPLROM.DAT,{IPL_PAGE}",
            # disk images (docs/x68000-next-disks.md): the picker writes the chosen 8.3 names to page 249 (flag 2: don't
            # load); the disk controller finds them on the card. Each picker is optional (SPACE skips it).
-           "; disk images: XDF / DIM floppies in FDD/, an HDS hard disk in HDD/ (16 / 32 fragments at most)",
+           "; disk images: XDF / DIM floppies in FDD/; an HDS (SCSI) and/or an HDF (SASI) hard disk in HDD/",
+           "; (16 / 32 fragments at most)",
            "userfile=FDD,floppy disk 0,249,2,0",
            "userfile=FDD,floppy disk 1,249,2,16",
            "userfile=HDD,SCSI hard disk,249,2,32",
+           "userfile=HDD,SASI hard disk,249,2,48",
            "config=248,0",
            "; HDMI: hdmi=dvi for picture only (a DVI monitor shows HDMI's sound packets as noise), hdmi=hdmi for picture",
            "; and sound. Without either line the Next's own HDMISound setting (CONFIG.INI hdmisound) decides.",
            ";hdmi=dvi",
-           "; MIDI out on the expansion connector (the MIDI board; off unless midi=on): docs/x68000-next-midi.md",
+           "; MIDI out on the expansion connector (the MIDI board; off unless midi=on): see the README, section 9",
            ";midi=on"]
     for d in ("FDD", "HDD"):
         (args.out / d).mkdir(exist_ok=True)

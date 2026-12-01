@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1
+
+- A SASI hard disk (`.HDF`, in `HDD/`) as well as the SCSI one: a fourth picker when the core starts, **SASI hard
+  disk**. The IPL boots it by itself (before an SCSI disk, after a floppy). `core.cfg` gains a `userfile` line.
+- Upgrading from 1.0: copy the new `core3.bit` **and** `core.cfg` (or add `userfile=HDD,SASI hard disk,249,2,48`
+  after the SCSI hard disk line of your own `core.cfg`). Keep your `SRAM.DAT`.
+
 ## 1.0
 
 - `core.nxi`: a picture of the X68000 for the Next's firmware to show for the core.

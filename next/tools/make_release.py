@@ -21,11 +21,10 @@ from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
 PROJ = NEXT.parent
-VERSION = "1.0"
+VERSION = "1.1"
 
 # what goes in: (glob relative to the project, recursive)
 SOURCES = [
-    "docs/*.md",
     "next/rtl/**/*.sv",
     "next/fw/*.c", "next/fw/*.S", "next/fw/*.ld", "next/fw/*.sh",
     "next/tools/*.py",

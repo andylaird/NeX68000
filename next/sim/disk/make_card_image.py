@@ -5,6 +5,7 @@ This script then adds, as Windows would leave them (a long-name entry before eac
   /MACHINES/X68000/FDD/GAME.XDF    1,261,568 bytes (a 2HD XDF), contiguous
   /MACHINES/X68000/FDD/FRAG.XDF    1,261,568 bytes, fragmented on purpose (5 pieces: the controller follows them)
   /MACHINES/X68000/HDD/DISK.HDS    4 MB, contiguous
+  /MACHINES/X68000/HDD/DISK.HDF    2 MB (a SASI disk), fragmented on purpose (3 pieces)
   /MACHINES/X68000/SRAM.DAT        16 KB, the battery SRAM's image
   /MACHINES/X68000/FDD/GAME.DIM    1,261,824 bytes (a 2HD DIM: 256-byte header + 2,464 sectors)
   /MACHINES/X68000/CORE.CFG        with "HDMI=DVI" and "Midi=On" lines (the options)
@@ -21,7 +22,8 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / "build" / "sim_disk"
 FILES = {"GAME.XDF": (1, 1261568), "FRAG.XDF": (2, 1261568), "DISK.HDS": (3, 4 * 1024 * 1024), "SRAM.DAT": (4, 16384),
-         "GAME.DIM": (5, 1261824)}
+         "GAME.DIM": (5, 1261824), "DISK.HDF": (6, 2 * 1024 * 1024)}
+PIECES = {"FRAG.XDF": 5, "DISK.HDF": 3}                 # the fragmented images, in so many pieces
 
 
 def pattern(fid, s, k):
@@ -151,15 +153,16 @@ def main():
     hdd = fat.mkdir(x, "HDD")
     for name, (fid, size) in FILES.items():
         n = (size + fat.spc * 512 - 1) // (fat.spc * 512)
-        cl = fat.alloc(n, gap_every=(n + 4) // 5 if name == "FRAG.XDF" else 0)   # FRAG.XDF: 5 pieces
+        p = PIECES.get(name, 0)
+        cl = fat.alloc(n, gap_every=(n + p - 1) // p if p else 0)
         nsec = (size + 511) // 512                      # GAME.DIM ends half way into its last sector
         for s in range(nsec):
             c = cl[s // fat.spc]
             lba = fat.sector(c) + s % fat.spc
             img[lba * 512:(lba + 1) * 512] = bytes(pattern(fid, s, k) for k in range(512))
-        folder = hdd if name.endswith("HDS") else x if name == "SRAM.DAT" else fdd
+        folder = hdd if name.endswith(("HDS", "HDF")) else x if name == "SRAM.DAT" else fdd
         fat.add(folder, name, 0x20, cl[0], size, name.lower())
-        print(f"  {name}: {size} bytes from cluster {cl[0]}{' (fragmented)' if name == 'FRAG.XDF' else ''}")
+        print(f"  {name}: {size} bytes from cluster {cl[0]}{f' ({p} pieces)' if p else ''}")
     # core.cfg, as make_card.py writes it plus the HDMI override (CRLF, as a Windows editor leaves it)
     cfg = b"".join(ln + bytes([13, 10]) for ln in (b"name=Sharp X68000", b"; a comment",
                                                     b"resource=IPLROM.BIN,240", b"HDMI=DVI", b"Midi=On", b"config=248,0"))

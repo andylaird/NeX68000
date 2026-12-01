@@ -2,7 +2,7 @@
 
 A small card for the Next's expansion edge connector that gives the X68000 core's MIDI board (switched on with
 `midi=on` in `core.cfg` or the disk menu's OPTIONS page) a standard 5-pin DIN **MIDI OUT** socket.
-Core side: `docs/x68000-next-midi.md`.
+Core side: the main README, section 9 (MIDI).
 
 ```
   +5 V (edge 3B) --[R1 220R]-- DIN pin 4
@@ -62,7 +62,7 @@ board's left-right orientation would be wrong for your Next (two tested Spectrum
 pinout agree on it, but it is the one thing not checked on a Next). Never plug or unplug it with the Next on.
 
 The core leaves the connector exactly as the Next core does with its expansion bus off until MIDI is switched on;
-with MIDI on, the bus is held idle (no MREQ, IORQ, RD, WR) and only A15 changes. See `docs/x68000-next-midi.md`.
+with MIDI on, the bus is held idle (no MREQ, IORQ, RD, WR) and only A15 changes.
 
 ## Test
 

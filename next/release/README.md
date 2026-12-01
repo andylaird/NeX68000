@@ -1,4 +1,4 @@
-# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.0
+# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.1
 
 The Sharp X68000 computer, on the ZX Spectrum Next. It is the [MiSTer X68000 core](https://github.com/MiSTer-devel/X68000_MiSTer)
 (itself a port of Puu-san's X68000 FPGA core) made to fit the Next's FPGA and memory, with the Next's own keyboard,
@@ -15,7 +15,7 @@ Software that needs more memory won't run.
   firmware. Earlier boards (Issue 2 and 4) have a smaller FPGA and cannot run this core.
 - An SD card with the Next's normal distribution on it.
 - The X68000's **IPL ROM** and **CG (font) ROM**, from an X68000 you own (see below). No ROMs are included here.
-- Disk images: 2HD floppies as `.XDF` (or `.DIM`) and/or a SCSI hard disk as `.HDS`.
+- Disk images: 2HD floppies as `.XDF` (or `.DIM`), a SCSI hard disk as `.HDS` and/or a SASI hard disk as `.HDF`.
 - Optional: Mega Drive 3- or 6-button pads (or Atari-style joysticks), a PS/2 keyboard and/or mouse, a VGA monitor or an
   HDMI display, a MIDI adapter on the expansion connector.
 
@@ -50,22 +50,24 @@ X68000 XVI), rename it to `IPLROM.DAT`.
 - **Floppies:** `.XDF` (raw 2HD images, 1,261,568 bytes) or `.DIM` files in `/MACHINES/X68000/FDD/`.
 - **Hard disk:** a SCSI hard disk image (`.HDS`) in `/MACHINES/X68000/HDD/`. The core loads the SxSI driver for it by
   itself, so a bootable Human68k hard disk image boots with no floppy.
+- **SASI hard disk:** a SASI hard disk image (`.HDF`, the X68000's original 10 / 20 / 40 MB drives) in the same
+  `HDD/` folder. The X68000 boots from it with no driver. You can use an `.HDF` and an `.HDS` together.
 - **Names:** short (8.3) names only, for example `GAME01.XDF`. The Next's firmware doesn't show long file names.
-- **Fragmentation:** an image may be in at most 16 pieces on the card (floppies) or 32 (hard disk). Images copied onto
+- **Fragmentation:** an image may be in at most 16 pieces on the card (floppies) or 32 (hard disks). Images copied onto
   a freshly formatted card are in one piece. If an image is refused, copy it again (or defragment the card).
 - Up to 80 images per folder appear in the Next's file selector; the disk menu (below) lists up to 256.
 
 ## 4. Start it
 
 Install the core in a slot as for any extra core: hold **C** during a hard reset to open the Next's cores menu,
-press SPACE on a free slot, pick **Sharp X68000 1.0**, ENTER to install it, then ENTER to run it. (After you
+press SPACE on a free slot, pick **Sharp X68000 1.1**, ENTER to install it, then ENTER to run it. (After you
 replace `core3.bit` with a newer one, the menu offers to update the slot.) From NextBASIC, `.CORE X68000` starts it too.
 
-The firmware then asks for three images in turn: **floppy disk 0**, **floppy disk 1** and **SCSI hard disk**. Pick
-one with the cursor keys and ENTER, or press **SPACE** to leave that drive empty.
+The firmware then asks for four images in turn: **floppy disk 0**, **floppy disk 1**, **SCSI hard disk** and
+**SASI hard disk**. Pick one with the cursor keys and ENTER, or press **SPACE** to leave that drive empty.
 
-The X68000 boots from floppy 0 if it has a disk, otherwise from the hard disk. With neither, it shows the
-"insert a disk" screen.
+The X68000 boots from floppy 0 if it has a disk, otherwise from the SASI hard disk, then the SCSI one. With none, it
+shows the "insert a disk" screen.
 
 ## 5. Changing floppies: the disk menu
 
@@ -88,23 +90,54 @@ The list shows the `.XDF` and `.DIM` images in `FDD/`. The hard disk is chosen w
 core finds out what is plugged in when it starts and on every reset: plug devices in before starting it (or press
 reset after plugging in). The mouse is the X68000's mouse.
 
-The Next's keyboard works as an X68000 keyboard, alongside a PS/2 keyboard. The essentials:
+The Next's keyboard works as an X68000 keyboard, alongside a PS/2 keyboard (both can be used at once).
 
 | Next | X68000 |
 |---|---|
+| Letters, digits, ENTER, SPACE, cursor keys, `;` `"` `,` `.` | The same keys |
 | CAPS SHIFT | SHIFT |
 | GRAPH | CTRL |
 | BREAK | ESC |
 | DELETE / EDIT | BS / TAB |
-| SYMBOL SHIFT + key | The symbol printed on the key (Sym + X is `¥`, the X68000's `\`) |
-| EXTEND + 1 … 0 | F1 … F10 |
-| EXTEND + Q … T | XF1 … XF5 |
-| EXTEND + O / P | OPT.1 / OPT.2 |
-| EXTEND + ↑ ↓ ← → | ROLL UP, ROLL DOWN, HOME, CLR |
-| EXTEND + CAPS LOCK | Numeric keypad mode on / off |
+| CAPS LOCK | CAPS |
+| TRUE VIDEO / INV VIDEO | XF1 / XF2 |
 
-The full layout (Japanese input keys, keypad mode, UNDO, HELP, COPY and so on) is in
-[docs/x68000-next-keyboard.md](docs/x68000-next-keyboard.md).
+**SYMBOL SHIFT + key** gives the symbol printed on the keycap:
+
+| Key | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Gives | `!` | `@` | `#` | `$` | `%` | `&` | `'` | `(` | `)` | `_` |
+
+| Key | R | T | Y | U | I | O | P | A | S | D | F | G | H | J | K | L |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Gives | `<` | `>` | `[` | `]` | `@` | `;` | `"` | `~` | `\|` | `\` | `{` | `}` | `^` | `-` | `+` | `=` |
+
+| Key | Z | X | C | V | B | N | M |
+|---|---|---|---|---|---|---|---|
+| Gives | `:` | `¥` | `?` | `/` | `*` | `,` | `.` |
+
+The X68000 shows `\` as `¥`: it is Human68k's path separator, so `A:\` is Sym+Z, Sym+X (or Sym+D). Sym+Q, W, E do
+nothing.
+
+**EXTEND + key:**
+
+| EXTEND + | X68000 key |
+|---|---|
+| 1 … 0 | F1 … F10 |
+| Q W E R T | XF1 … XF5 |
+| O / P | OPT.1 / OPT.2 |
+| ↑ ↓ ← → | ROLL UP, ROLL DOWN, HOME, CLR |
+| DELETE / EDIT / BREAK | DEL / INS / BREAK |
+| U / H / C | UNDO / HELP / COPY |
+| K / X / Z | Kana / hiragana / zenkaku |
+| A / S / D / F | Romaji / kigou / touroku / code input |
+| ENTER | Keypad ENTER |
+| CAPS LOCK | Keypad mode on / off |
+| SYMBOL SHIFT + D | The disk menu (as the DRIVE button) |
+
+**Keypad mode:** the digits, ENTER, `.` and `,`, and Sym + K J B V L M N (`+ - * / = . ,`) send the numeric keypad's
+keys, for games that read the keypad. Keys repeat at the rate the X68000 sets, except SHIFT, CTRL, OPT.1/2 and the
+lock keys.
 
 **Joypads:** Mega Drive pads or Atari-style joysticks in either joystick port. Choose what each port behaves as (games
 expect different pads):
@@ -159,14 +192,14 @@ is in [next/hw/midi_adapter](next/hw/midi_adapter/README.md). The signal is on e
 
 With MIDI off, the core leaves the expansion connector exactly as the Next's own core does with its expansion bus
 off, so a Spectrum peripheral left plugged in is safe. With MIDI on, the bus is held idle and only A15 changes.
-Details: [docs/x68000-next-midi.md](docs/x68000-next-midi.md). MIDI in is not supported.
+MIDI in is not supported.
 
 ## Not (yet) supported
 
 - More than 2 MB of main memory.
 - The real-time clock: the X68000's clock starts at its default date each time.
 - MIDI in, the X68000's 24 MHz / 68030 models, and D88 floppy images.
-- Only one hard disk (the first SCSI ID).
+- Only one SCSI hard disk (the first SCSI ID), and one SASI hard disk.
 
 ## Troubleshooting
 
@@ -182,7 +215,6 @@ Details: [docs/x68000-next-midi.md](docs/x68000-next-midi.md). MIDI in is not su
 ## More
 
 - [BUILDING.md](BUILDING.md): building the core from source.
-- [docs/](docs/): how it works (memory system, video, disks, keyboard, MIDI).
 - [CREDITS.md](CREDITS.md): the projects this is built on, and their licences.
 
 ## Licence

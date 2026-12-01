@@ -4,7 +4,7 @@ A small card that plugs onto the Next's expansion edge connector (a Spectrum-sty
 position 5) through a female straddle-mount card-edge connector, and gives a 5-pin DIN MIDI OUT socket:
 
     +5 V (edge 3B) --[R1 220R]-- DIN pin 4
-    A15  (edge 1A) --[R2 220R]-- DIN pin 5       (the core's MIDI out: docs/x68000-next-midi.md)
+    A15  (edge 1A) --[R2 220R]-- DIN pin 5       (the core's MIDI out)
     GND  (edge 6B, 7B) --------- DIN pin 2
 
 Every other contact of the edge connector has a pad (the connector's tails are soldered to all of them, for strength)

@@ -49,19 +49,22 @@ struct drive { uint8_t slot, picker; char dir[12]; uint8_t name_off; };
 static const struct drive drives[] = {
     { 0, 0, "FDD        ",  0 },     // FDD0
     { 1, 1, "FDD        ", 16 },     // FDD1
-    { 4, 2, "HDD        ", 32 },     // SxSI hard disk 1
+    { 4, 2, "HDD        ", 32 },     // SxSI hard disk 1 (HDS)
+    { 2, 3, "HDD        ", 48 },     // SASI hard disk (HDF): the XDF path's SASI target 0; the IPL boots it itself
 };
 #define NDRIVES (sizeof drives / sizeof drives[0])
+#define SRAM_DRV    NDRIVES         // the battery SRAM: /MACHINES/<dir>/SRAM.DAT (16 KB) in the core's slot 3
 
 // Each image as up to MAXEXT extents (runs of consecutive clusters): image sector img on is card sector card on,
 // up to the next extent's img. A fragmented image is followed once, at mount; serving needs no FAT work.
-// Up to 16 extents for each floppy, 32 for the hard disk, 4 for the battery SRAM's image (drive 3), from one pool.
+// Up to 16 extents for each floppy, 32 for each hard disk, 4 for the battery SRAM's image, from one pool.
 struct ext { uint32_t img, card; };
-static struct ext exts[16 + 16 + 32 + 4];
+static struct ext exts[16 + 16 + 32 + 32 + 4];
 static uint8_t  n_ext[NDRIVES + 1];
-#define EXT_BASE(d) ((d) < 3 ? (d) * 16 : 64)
-#define EXT_MAX(d)  ((d) == 2 ? 32 : (d) == 3 ? 4 : 16)
-#define SRAM_DRV    3               // the battery SRAM: /MACHINES/<dir>/SRAM.DAT (16 KB) in the core's slot 3
+static const uint8_t ext_base[NDRIVES + 1] = { 0, 16, 32, 64, 96 };
+static const uint8_t ext_max[NDRIVES + 1]  = { 16, 16, 32, 32, 4 };
+#define EXT_BASE(d) (ext_base[d])
+#define EXT_MAX(d)  (ext_max[d])
 static int8_t   slot_drive[8] = { -1, -1, -1, -1, -1, -1, -1, -1 };
 static uint32_t img_sectors[8];
 static uint8_t  sector[512] __attribute__((aligned(4)));
@@ -456,8 +459,8 @@ static void options_setup(void)
 
 // DEBUG codes: 10 started, 20 config found, 30 SD card ready, 40 FAT mounted;
 // E0 no config block, E1-E3 SD init (no CMD0 reply, CMD8 echo, ACMD41 timeout), E4-E6 FAT (read, signature, sector);
-// at the end: 1 f ccc mmm (bit 7 set): f an image was refused (more fragments than its extents, or its cluster chain
-// ends early), ccc the pickers chosen, mmm the drives mounted
+// at the end: 1 0 f n mmmm (80-BF): f an image was refused (more fragments than its extents, or its cluster chain
+// ends early), n a chosen image was not found, mmmm the drives mounted (bit 0 FDD0, 1 FDD1, 2 SxSI, 3 SASI)
 static void mount_all(void)
 {
     DEBUG = 0x10;
@@ -477,23 +480,23 @@ static void mount_all(void)
     DEBUG = 0x40;
     options_setup();
     sram_load();
-    uint32_t chosen = 0, mounted = 0, frag = 0;
+    uint32_t mounted = 0, frag = 0, missing = 0;
     for (unsigned d = 0; d < NDRIVES; d++) {
         const struct drive *dv = &drives[d];
         if (!sram_byte(CFG_WORD, 16 + dv->picker)) continue;
-        chosen |= 1u << d;
         char fname[13];
         for (int i = 0; i < 12; i++) fname[i] = (char)sram_byte(NAMES_WORD, dv->name_off + i);
         fname[12] = 0;
         int r = mount_drive(d, fname);
         if (r == -2 || r == -3) frag = 1;
+        else if (r <= 0) missing = 1;
         if (r > 0) mounted |= 1u << d;
     }
-    DEBUG = 0x80 | frag << 6 | chosen << 3 | mounted;
+    DEBUG = 0x80 | frag << 5 | missing << 4 | mounted;
     // Consume the selection: SRAM keeps its contents while the Next is powered, and the KS3 firmware doesn't clear
     // the picker results when every picker is skipped, so a later start would mount the old choice again.
     for (uint32_t w = 8; w < 16; w++) sram_write(CFG_WORD + w, 0);       // config +16..31: the "chosen" flags
-    for (uint32_t w = 0; w < 24; w++) sram_write(NAMES_WORD + w, 0);     // the names (3 x 16 bytes)
+    for (uint32_t w = 0; w < 8 * NDRIVES; w++) sram_write(NAMES_WORD + w, 0);   // the names (16 bytes each)
 }
 
 // ---------------------------------------------------------------------------------------------- serving

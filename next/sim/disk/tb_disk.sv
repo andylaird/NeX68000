@@ -3,7 +3,8 @@
 // model of the core's MiSTer disk interface.
 //
 // Checks: the card is initialised and the images found; FDD0 (GAME.XDF) and HDD (DISK.HDS) are mounted with their
-// sizes, FDD1 (FRAG.XDF, in 5 pieces) is mounted too; the 68000 is released; sector reads return the image's bytes at the
+// sizes, FDD1 (FRAG.XDF, in 5 pieces) and the SASI disk (DISK.HDF, slot 2, in 3 pieces) are mounted too; the final
+// debug code says all four drives mounted; the 68000 is released; sector reads return the image's bytes at the
 // right sectors (first, middle, last); a read past the end returns no data; a written
 // sector lands in the image on the card, and reading it back returns it; a sector damaged in transfer (bad CRC) is
 // read again; the disk menu (DRIVE button, keys) lists the FDD folder over the picture, inserts an image in drive 0
@@ -42,14 +43,14 @@ module tb_disk;
     .clk, .rst, .sd_cs_n, .sd_sclk, .sd_mosi, .sd_miso,
     .aux_addr, .aux_wdat, .aux_req, .aux_we, .aux_rdat, .aux_ack,
     .mist_mounted, .mist_readonly, .mist_imgsize, .mist_lba, .mist_rd, .mist_wr, .mist_ack,
-    .mist_buffaddr, .mist_buffdout, .mist_buffwr, .mist_buffdin, .core_release, .dbg_code(), .dbg_retries,
+    .mist_buffaddr, .mist_buffdout, .mist_buffwr, .mist_buffdin, .core_release, .dbg_code, .dbg_retries,
     .osd_we, .osd_addr, .osd_wdata, .osd_on, .menu_btn, .menu_kbd(1'b0), .menu_kev, .menu_key, .joy(32'd0),
     .sram_ld, .sram_st, .sram_wr, .hdmi_audio, .midi_en);
   wire  sram_ld, sram_st, hdmi_audio, midi_en;
   logic sram_wr = 1'b0;
   int sram_loads = 0, sram_saves = 0, sram_bad = 0;
   logic sram_loaded_early = 1'b0;
-  wire [7:0] dbg_retries;
+  wire [7:0] dbg_retries, dbg_code;
   // the disk menu: the overlay's RAM as written, the DRIVE button, Next keys
   wire        osd_we, osd_on;
   wire [10:0] osd_addr;
@@ -193,13 +194,13 @@ module tb_disk;
   logic [7:0] cfg [256], names [64];
   initial begin
     string path = "/MACHINES/X68000/";
-    string nm [3] = '{"GAME.XDF", "FRAG.XDF", "DISK.HDS"};
+    string nm [4] = '{"GAME.XDF", "FRAG.XDF", "DISK.HDS", "DISK.HDF"};
     foreach (cfg[i]) cfg[i] = 8'h00;
     foreach (names[i]) names[i] = 8'h00;
-    cfg[16] = 1; cfg[17] = 1; cfg[18] = 1;           // all three pickers chose a file
+    cfg[16] = 1; cfg[17] = 1; cfg[18] = 1; cfg[19] = 1;   // all four pickers chose a file
     cfg[6] = 1;                                      // the Next's HDMISound: yes (core.cfg's hdmi=dvi overrides it)
     for (int i = 0; i < path.len(); i++) cfg[32 + i] = path[i];
-    for (int f = 0; f < 3; f++) for (int i = 0; i < nm[f].len(); i++) names[16 * f + i] = nm[f][i];
+    for (int f = 0; f < 4; f++) for (int i = 0; i < nm[f].len(); i++) names[16 * f + i] = nm[f][i];
   end
   int aux_reads = 0;
   logic [15:0] lst [int];                           // the menu's file list (1F4000-)
@@ -306,10 +307,13 @@ module tb_disk;
     join_any
     disable boot;
     $display("%t 68000 released: %0d card reads, %0d SRAM reads", $time, reads, aux_reads);
-    checks += 3;
+    checks += 5;
     if (!mounted_seen[0] || mount_size[0] != 1261568) begin $display("FAIL FDD0 not mounted with 1,261,568 bytes"); errors++; end
     if (!mounted_seen[1] || mount_size[1] != 1261568) begin $display("FAIL FDD1 (fragmented) not mounted"); errors++; end
     if (!mounted_seen[4] || mount_size[4] != 4194304) begin $display("FAIL HDD not mounted with 4 MB"); errors++; end
+    if (!mounted_seen[2] || mount_size[2] != 2097152) begin $display("FAIL SASI HDD not mounted with 2 MB"); errors++; end
+    if (dbg_code != 8'h8F) begin $display("FAIL final debug code %02h, expected 8F (four drives mounted)", dbg_code); errors++; end
+    else $display("ok   debug code 8F: FDD0, FDD1, SxSI and SASI mounted");
     checks++;
     if (sram_loads != 1 || sram_bad != 0 || !sram_loaded_early) begin
       $display("FAIL SRAM load: %0d loads, %0d bytes wrong, %s the 68000 started", sram_loads, sram_bad,
@@ -325,7 +329,7 @@ module tb_disk;
     begin
       int left = 0;
       for (int i = 16; i < 32; i++) if (cfg[i] != 0) left++;
-      for (int i = 0; i < 48; i++) if (names[i] != 0) left++;
+      for (int i = 0; i < 64; i++) if (names[i] != 0) left++;
       if (left || cfg[32] != "/") begin $display("FAIL picker results not cleared (%0d bytes left)", left); errors++; end
       else $display("ok   picker results consumed");
     end
@@ -344,6 +348,9 @@ module tb_disk;
     check_read(4, 3, 0, 1);
     check_read(4, 3, 4321, 1);
     check_read(4, 3, 8191, 1);
+    for (int s = 0; s < 4096; s += 509) check_read(2, 6, s, 1);   // the SASI disk, across its pieces
+    check_read(2, 6, 4095, 1);
+    check_read(2, 6, 4096, 0);                       // past the end
     // a write: the core's buffer holds new data; it must land on the card and read back
     for (int k = 0; k < 512; k++) cbuf[k] = 8'(k * 13 + 7);
     core_xfer(4, 1'b1, 100, n);

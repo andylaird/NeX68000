@@ -45,7 +45,7 @@ synthesises, places and routes. Results:
 - `next/build/card/machines/x68000/core3.bit`: the core.
 - `next/build/impl/`: reports (`timing.rpt`, `utilization.rpt`, `utilization_hier.rpt`) and the routed checkpoint.
 
-The build checks that no clock is used as logic data ("clock-as-data check: 0") and prints "BUILD DONE". 1.0:
+The build checks that no clock is used as logic data ("clock-as-data check: 0") and prints "BUILD DONE". 1.1:
 19,461 of 20,800 LUTs, 47 of 50 block RAM tiles, all timing met.
 
 `-tclargs debug` builds a diagnostic variant: the HDMI output shows a debug screen (CPU, memory, disk and keyboard
@@ -70,7 +70,7 @@ checks your ROM dumps and copies them in (as `IPLROM.DAT` and `CGROM.DAT`, uncha
 | `synth/tools/prepare.py`, `synth/compat/` | Vivado stand-ins for Intel's `altsyncram`, the source list from the core's `.qip` files, memory initialisation files |
 
 The Next's own parts are in `next/rtl/` (board top, SRAM memory system, scan converter, HDMI, disk controller and its
-firmware in `next/fw/`, keyboard, joypads, disk menu overlay, MIDI controller) and documented in `docs/`.
+firmware in `next/fw/`, keyboard, joypads, disk menu overlay, MIDI controller).
 
 ## Simulations
 
