@@ -31,7 +31,8 @@
 //   8054 SRAM_CTRL   write: bit 0 load the battery SRAM from slot 3, bit 1 save it (pulses: the core's pSramld,
 //                    pSramst); read: bit 0 the 68000 wrote its SRAM since the last read (cleared by this read)
 //   8058 OPTIONS     write/read: bit 0 HDMI with audio (data islands; 0 plain DVI, picture only), bit 1 the MIDI
-//                    board present (MIDI out on the expansion connector). At reset: HDMI audio on, MIDI off
+//                    board present (MIDI out on the expansion connector), bit 2 CPU turbo (the 68000 at 20 MHz
+//                    instead of 10). At reset: HDMI audio on, MIDI off, turbo off
 //   C000-C7FF        the overlay's RAM (x68k_osd), byte writes only: characters 000-1FF, font 200-7FF
 module x68k_disk #(
   parameter string FW_HEX    = "",     // firmware image ($readmemh, 32-bit words): RAM 0000-1FFF
@@ -86,7 +87,8 @@ module x68k_disk #(
   input  logic        sram_wr,        // pulse: the 68000 wrote to its SRAM (ED0000-ED3FFF)
 
   output logic        hdmi_audio,     // HDMI with audio (1) or plain DVI (0): core.cfg / the Next's HDMISound / menu
-  output logic        midi_en         // the MIDI board present (core.cfg / the menu)
+  output logic        midi_en,        // the MIDI board present (core.cfg / the menu)
+  output logic        turbo           // the 68000 at 20 MHz (core.cfg / the menu)
 );
   // ============================================================================================ CPU
   wire [31:0] mem_addr, mem_wdata;
@@ -257,7 +259,7 @@ module x68k_disk #(
       mist_imgsize <= '0; aux_req <= 1'b0; aux_we <= 1'b0; aux_busy <= 1'b0; core_release <= 1'b0;
       time_us <= '0; us_div <= '0; blk_base <= '0; dbg_code <= '0; dbg_retries <= '0;
       osd_on <= 1'b0; menu_req <= 1'b0; mkey_v <= 1'b0; mkey <= '0; btn_q <= 1'b0; sram_dirty <= 1'b0;
-      hdmi_audio <= 1'b1; midi_en <= 1'b0;
+      hdmi_audio <= 1'b1; midi_en <= 1'b0; turbo <= 1'b0;
     end else begin
       if (us_div == 8'(CLK_MHZ - 1)) begin us_div <= '0; time_us <= time_us + 32'd1; end
       else us_div <= us_div + 8'd1;
@@ -283,7 +285,7 @@ module x68k_disk #(
         6'h11: dbg_retries <= mem_wdata[7:0];
         6'h12: osd_on <= mem_wdata[0];
         6'h15: begin sram_ld <= mem_wdata[0]; sram_st <= mem_wdata[1]; end
-        6'h16: begin hdmi_audio <= mem_wdata[0]; midi_en <= mem_wdata[1]; end
+        6'h16: begin hdmi_audio <= mem_wdata[0]; midi_en <= mem_wdata[1]; turbo <= mem_wdata[2]; end
         default: ;
       endcase
       if (mem_rstrb && is_reg) case (mem_addr[7:2])
@@ -308,7 +310,7 @@ module x68k_disk #(
         6'h13: begin io_q <= {mkey_v, 25'd0, mkey}; if (!menu_kev) mkey_v <= 1'b0; end
         6'h14: io_q <= joy;
         6'h15: begin io_q <= {31'd0, sram_dirty}; sram_dirty <= 1'b0; end
-        6'h16: io_q <= {30'd0, midi_en, hdmi_audio};
+        6'h16: io_q <= {29'd0, turbo, midi_en, hdmi_audio};
         default: io_q <= '0;
       endcase
       if (menu_kbd || (menu_btn && !btn_q)) menu_req <= 1'b1;   // after the read's clear: a new request wins

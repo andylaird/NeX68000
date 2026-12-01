@@ -6,9 +6,10 @@ This script then adds, as Windows would leave them (a long-name entry before eac
   /MACHINES/X68000/FDD/FRAG.XDF    1,261,568 bytes, fragmented on purpose (5 pieces: the controller follows them)
   /MACHINES/X68000/HDD/DISK.HDS    4 MB, contiguous
   /MACHINES/X68000/HDD/DISK.HDF    2 MB (a SASI disk), fragmented on purpose (3 pieces)
+  /MACHINES/X68000/FDD/README.TXT  300 bytes: not a disk image (the Next's file selector offers it all the same)
   /MACHINES/X68000/SRAM.DAT        16 KB, the battery SRAM's image
   /MACHINES/X68000/FDD/GAME.DIM    1,261,824 bytes (a 2HD DIM: 256-byte header + 2,464 sectors)
-  /MACHINES/X68000/CORE.CFG        with "HDMI=DVI" and "Midi=On" lines (the options)
+  /MACHINES/X68000/CORE.CFG        with "HDMI=DVI", "Midi=On" and "Turbo=On" lines (the options)
 File contents: byte k of sector s of file f is pattern(f, s, k) (tb_disk.sv computes the same).
 Output (next/build/sim_disk/): card_<fat>.img and card_<fat>.hex, the non-zero sectors for the testbench
 ("<sector hex> <512 bytes hex>" per line).
@@ -22,7 +23,7 @@ from pathlib import Path
 
 OUT = Path(__file__).resolve().parents[2] / "build" / "sim_disk"
 FILES = {"GAME.XDF": (1, 1261568), "FRAG.XDF": (2, 1261568), "DISK.HDS": (3, 4 * 1024 * 1024), "SRAM.DAT": (4, 16384),
-         "GAME.DIM": (5, 1261824), "DISK.HDF": (6, 2 * 1024 * 1024)}
+         "GAME.DIM": (5, 1261824), "DISK.HDF": (6, 2 * 1024 * 1024), "README.TXT": (7, 300)}
 PIECES = {"FRAG.XDF": 5, "DISK.HDF": 3}                 # the fragmented images, in so many pieces
 
 
@@ -165,7 +166,8 @@ def main():
         print(f"  {name}: {size} bytes from cluster {cl[0]}{f' ({p} pieces)' if p else ''}")
     # core.cfg, as make_card.py writes it plus the HDMI override (CRLF, as a Windows editor leaves it)
     cfg = b"".join(ln + bytes([13, 10]) for ln in (b"name=Sharp X68000", b"; a comment",
-                                                    b"resource=IPLROM.BIN,240", b"HDMI=DVI", b"Midi=On", b"config=248,0"))
+                                                    b"resource=IPLROM.BIN,240", b"HDMI=DVI", b"Midi=On", b"Turbo=On",
+                                                    b"config=248,0"))
     cl = fat.alloc(1)
     lba = fat.sector(cl[0])
     img[lba * 512:lba * 512 + len(cfg)] = cfg

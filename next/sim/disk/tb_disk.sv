@@ -3,8 +3,9 @@
 // model of the core's MiSTer disk interface.
 //
 // Checks: the card is initialised and the images found; FDD0 (GAME.XDF) and HDD (DISK.HDS) are mounted with their
-// sizes, FDD1 (FRAG.XDF, in 5 pieces) and the SASI disk (DISK.HDF, slot 2, in 3 pieces) are mounted too; the final
-// debug code says all four drives mounted; the 68000 is released; sector reads return the image's bytes at the
+// sizes, and the SASI disk (DISK.HDF, slot 2, in 3 pieces) too; FDD1's choice, README.TXT, is refused (not a disk
+// image) and the drive left empty; the final debug code says so; the 68000 is released; the disk menu's list leaves
+// README.TXT out; the fragmented FRAG.XDF (5 pieces) inserted from the menu reads back; sector reads return the image's bytes at the
 // right sectors (first, middle, last); a read past the end returns no data; a written
 // sector lands in the image on the card, and reading it back returns it; a sector damaged in transfer (bad CRC) is
 // read again; the disk menu (DRIVE button, keys) lists the FDD folder over the picture, inserts an image in drive 0
@@ -45,8 +46,8 @@ module tb_disk;
     .mist_mounted, .mist_readonly, .mist_imgsize, .mist_lba, .mist_rd, .mist_wr, .mist_ack,
     .mist_buffaddr, .mist_buffdout, .mist_buffwr, .mist_buffdin, .core_release, .dbg_code, .dbg_retries,
     .osd_we, .osd_addr, .osd_wdata, .osd_on, .menu_btn, .menu_kbd(1'b0), .menu_kev, .menu_key, .joy(32'd0),
-    .sram_ld, .sram_st, .sram_wr, .hdmi_audio, .midi_en);
-  wire  sram_ld, sram_st, hdmi_audio, midi_en;
+    .sram_ld, .sram_st, .sram_wr, .hdmi_audio, .midi_en, .turbo);
+  wire  sram_ld, sram_st, hdmi_audio, midi_en, turbo;
   logic sram_wr = 1'b0;
   int sram_loads = 0, sram_saves = 0, sram_bad = 0;
   logic sram_loaded_early = 1'b0;
@@ -194,7 +195,8 @@ module tb_disk;
   logic [7:0] cfg [256], names [64];
   initial begin
     string path = "/MACHINES/X68000/";
-    string nm [4] = '{"GAME.XDF", "FRAG.XDF", "DISK.HDS", "DISK.HDF"};
+    // floppy disk 1: a text file, as the Next's file selector offers every file in the folder; it must be refused
+    string nm [4] = '{"GAME.XDF", "README.TXT", "DISK.HDS", "DISK.HDF"};
     foreach (cfg[i]) cfg[i] = 8'h00;
     foreach (names[i]) names[i] = 8'h00;
     cfg[16] = 1; cfg[17] = 1; cfg[18] = 1; cfg[19] = 1;   // all four pickers chose a file
@@ -309,11 +311,11 @@ module tb_disk;
     $display("%t 68000 released: %0d card reads, %0d SRAM reads", $time, reads, aux_reads);
     checks += 5;
     if (!mounted_seen[0] || mount_size[0] != 1261568) begin $display("FAIL FDD0 not mounted with 1,261,568 bytes"); errors++; end
-    if (!mounted_seen[1] || mount_size[1] != 1261568) begin $display("FAIL FDD1 (fragmented) not mounted"); errors++; end
+    if (mounted_seen[1]) begin $display("FAIL FDD1 mounted README.TXT (%0d bytes), not a disk image", mount_size[1]); errors++; end
     if (!mounted_seen[4] || mount_size[4] != 4194304) begin $display("FAIL HDD not mounted with 4 MB"); errors++; end
     if (!mounted_seen[2] || mount_size[2] != 2097152) begin $display("FAIL SASI HDD not mounted with 2 MB"); errors++; end
-    if (dbg_code != 8'h8F) begin $display("FAIL final debug code %02h, expected 8F (four drives mounted)", dbg_code); errors++; end
-    else $display("ok   debug code 8F: FDD0, FDD1, SxSI and SASI mounted");
+    if (dbg_code != 8'h9D) begin $display("FAIL final debug code %02h, expected 9D (FDD0, SxSI, SASI; a file refused)", dbg_code); errors++; end
+    else $display("ok   debug code 9D: FDD0, SxSI and SASI mounted; FDD1's README.TXT refused");
     checks++;
     if (sram_loads != 1 || sram_bad != 0 || !sram_loaded_early) begin
       $display("FAIL SRAM load: %0d loads, %0d bytes wrong, %s the 68000 started", sram_loads, sram_bad,
@@ -321,9 +323,11 @@ module tb_disk;
       errors++;
     end else $display("ok   SRAM.DAT loaded through slot 3 before the 68000 started");
     checks++;
-    if (hdmi_audio !== 1'b0 || midi_en !== 1'b1) begin
-      $display("FAIL core.cfg HDMI=DVI, MIDI=ON: hdmi_audio %b, midi_en %b", hdmi_audio, midi_en); errors++;
-    end else $display("ok   core.cfg's HDMI=DVI overrides the Next's HDMISound; MIDI=ON turns the MIDI board on");
+    if (hdmi_audio !== 1'b0 || midi_en !== 1'b1 || turbo !== 1'b1) begin
+      $display("FAIL core.cfg HDMI=DVI, MIDI=ON, TURBO=ON: hdmi_audio %b, midi_en %b, turbo %b", hdmi_audio, midi_en,
+               turbo);
+      errors++;
+    end else $display("ok   core.cfg's HDMI=DVI overrides the Next's HDMISound; MIDI=ON and TURBO=ON turn them on");
     // the selection is consumed: the "chosen" flags and the names cleared, the core path kept
     checks++;
     begin
@@ -343,8 +347,7 @@ module tb_disk;
     check_read(0, 1, 1234, 1);
     check_read(0, 1, 2463, 1);                       // the last sector of the floppy
     check_read(0, 1, 2464, 0);                       // past the end
-    for (int s = 0; s < 2464; s += 311) check_read(1, 2, s, 1);   // the fragmented image, across its pieces
-    check_read(1, 2, 2463, 1);
+    check_read(1, 7, 0, 0);                          // drive 1 empty: README.TXT was refused
     check_read(4, 3, 0, 1);
     check_read(4, 3, 4321, 1);
     check_read(4, 3, 8191, 1);
@@ -383,12 +386,14 @@ module tb_disk;
       checks++;
       if (!osd_on) begin $display("FAIL the menu didn't open"); errors++; end
       else if (osd_text(0, 1, 12) != "FLOPPY DISKS" || osd_text(5, 3, 7) != "(eject)" || osd_text(6, 3, 8) != "GAME.XDF"
-               || osd_text(7, 3, 8) != "FRAG.XDF" || osd_text(2, 12, 8) != "GAME.XDF" || osd_text(3, 12, 8) != "FRAG.XDF")
+               || osd_text(7, 3, 8) != "FRAG.XDF" || osd_text(8, 3, 8) != "GAME.DIM" || osd_text(9, 3, 10) == "README.TXT"
+               || osd_text(2, 12, 8) != "GAME.XDF" || osd_text(3, 12, 7) != "(empty)")
       begin
-        $display("FAIL menu text: [%s] [%s] [%s] [%s] [%s] [%s]", osd_text(0, 1, 12), osd_text(5, 3, 7), osd_text(6, 3, 8),
-                 osd_text(7, 3, 8), osd_text(2, 12, 8), osd_text(3, 12, 8));
+        $display("FAIL menu text: [%s] [%s] [%s] [%s] [%s] [%s] [%s] [%s]", osd_text(0, 1, 12), osd_text(5, 3, 7),
+                 osd_text(6, 3, 8), osd_text(7, 3, 8), osd_text(8, 3, 8), osd_text(9, 3, 10), osd_text(2, 12, 8),
+                 osd_text(3, 12, 7));
         errors++;
-      end else $display("ok   menu open: drives GAME.XDF / FRAG.XDF, list (eject), GAME.XDF, FRAG.XDF");
+      end else $display("ok   menu open: drives GAME.XDF / (empty), list (eject), GAME.XDF, FRAG.XDF, GAME.DIM (no README.TXT)");
       // DOWN, DOWN, ENTER: FRAG.XDF into drive 0; the menu closes
       mounts0 = mount_cnt[0];
       menu_press(6'd55); menu_press(6'd55);
@@ -403,7 +408,8 @@ module tb_disk;
                  osd_on ? "still open" : "closed");
         errors++;
       end else $display("ok   ENTER inserted FRAG.XDF in drive 0 and closed the menu");
-      check_read(0, 2, 311, 1);                      // drive 0 now reads the fragmented image
+      for (int s = 0; s < 2464; s += 311) check_read(0, 2, s, 1);   // drive 0 now reads the fragmented image,
+      check_read(0, 2, 2463, 1);                                    // across its 5 pieces
       // again: SPACE (drive 1), ENTER on (eject)
       menu_btn = 1'b1; #1ms; menu_btn = 1'b0;
       #20ms;
@@ -416,18 +422,22 @@ module tb_disk;
         $display("FAIL eject: %0d mounts of drive 1, size %0d", mount_cnt[1] - mounts1, mount_size[1]); errors++;
       end else $display("ok   SPACE, ENTER on (eject): drive 1 ejected");
       check_read(1, 2, 0, 0);                        // nothing in drive 1
-      // the options page: SPACE twice from drive 0, ENTER (HDMI sound on), DOWN, ENTER (MIDI off); the menu stays open
+      // the options page: SPACE twice from drive 0, ENTER (HDMI sound on), DOWN, ENTER (MIDI off), DOWN, ENTER
+      // (turbo off); the menu stays open
       menu_btn = 1'b1; #1ms; menu_btn = 1'b0;
       #20ms;
       menu_press(6'd35); menu_press(6'd35);
       menu_press(6'd30);
       menu_press(6'd55); menu_press(6'd30);
+      menu_press(6'd55); menu_press(6'd30);
       #50ms;
       checks++;
-      if (hdmi_audio !== 1'b1 || midi_en !== 1'b0 || !osd_on || !(osd_mem[4 * 32 + 1] & 8'h80)) begin
-        $display("FAIL options: hdmi_audio %b, midi_en %b, menu %s", hdmi_audio, midi_en, osd_on ? "open" : "closed");
+      if (hdmi_audio !== 1'b1 || midi_en !== 1'b0 || turbo !== 1'b0 || !osd_on || !(osd_mem[4 * 32 + 1] & 8'h80) ||
+          !(osd_mem[8 * 32 + 3] & 8'h80)) begin
+        $display("FAIL options: hdmi_audio %b, midi_en %b, turbo %b, menu %s", hdmi_audio, midi_en, turbo,
+                 osd_on ? "open" : "closed");
         errors++;
-      end else $display("ok   OPTIONS page: HDMI sound and MIDI out changed, the menu still open");
+      end else $display("ok   OPTIONS page: HDMI sound, MIDI out and CPU turbo changed, the menu still open");
       menu_press(6'd46);                             // BREAK: close
       #50ms;
       // a DIM image (256-byte header: its last 512-byte block on the card is half full): (eject), GAME.XDF,

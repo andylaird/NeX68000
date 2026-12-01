@@ -9,8 +9,9 @@ Usage: python next/tools/make_release.py --bit core3.bit [--out DIR] [--rom-chec
   --nxi-image  the machine's picture (a transparent PNG) that make_nxi.py turns into MACHINES/X68000/core.nxi, the
                picture the firmware shows for the core (default image/image.png)
 
-The release's text files (README.md, BUILDING.md, CREDITS.md, CHANGELOG.md, .gitignore, the FDD / HDD notes) are kept
-in next/release/; LICENSE is the GPL-3.0 text from the upstream core.
+The release's text files (README.md, BUILDING.md, CREDITS.md, CHANGELOG.md, .gitignore) are kept in next/release/;
+LICENSE is the GPL-3.0 text from the upstream core. The FDD / HDD image folders are left empty: the Next's file
+selector lists every file in them, so a note there would be offered as a disk image. The zip keeps them as folders.
 """
 import argparse
 import shutil
@@ -21,7 +22,7 @@ from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
 PROJ = NEXT.parent
-VERSION = "1.1"
+VERSION = "1.2"
 
 # what goes in: (glob relative to the project, recursive)
 SOURCES = [
@@ -108,8 +109,6 @@ def main():
     # not -I: make_nxi.py needs Pillow and numpy, which may be in the user's site-packages
     subprocess.run([sys.executable, str(NEXT / "tools" / "make_nxi.py"), str(args.nxi_image),
                     "--out", str(m / "core.nxi")], check=True)
-    shutil.copyfile(NEXT / "release" / "FDD_README.txt", m / "FDD" / "README.txt")
-    shutil.copyfile(NEXT / "release" / "HDD_README.txt", m / "HDD" / "README.txt")
     print(f"copied {n} source files")
 
     # ---- no ROMs
@@ -133,7 +132,7 @@ def main():
     zpath = out.parent / (out.name + ".zip")
     with zipfile.ZipFile(zpath, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(out.rglob("*")):
-            if f.is_file():
+            if f.is_file() or (f.is_dir() and not any(f.iterdir())):     # files, and empty folders (FDD, HDD)
                 z.write(f, f"{out.name}/{f.relative_to(out).as_posix()}")
     print(f"wrote {out} and {zpath.name}")
 

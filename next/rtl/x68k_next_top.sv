@@ -174,8 +174,11 @@ module x68k_next_top #(
   wire plllock = sys_locked && vid_locked;
 
   // ================================================================================================ clock enables
-  // as MiSTer's X68000.sv (turbo off): sys_ce 10 MHz, CPU phases, sound and OPM enables
+  // as MiSTer's X68000.sv: sys_ce 10 MHz, CPU phases, sound and OPM enables. Turbo (the disk controller's OPTIONS,
+  // from core.cfg or the disk menu) runs the 68000 at 20 MHz instead of 10; everything else keeps its rate. It
+  // switches only on a 10 MHz boundary, as on MiSTer.
   logic       sys_ce = 1'b0, mpu_cep = 1'b0, mpu_cen = 1'b0, snd_ce = 1'b0;
+  logic       cpu_turbo, turbo_q = 1'b0;
   logic [1:0] opm_ce = '0;
   logic [1:0] div_sys = '0;
   logic [3:0] div_snd = '0, div_snd2 = '0;
@@ -189,8 +192,9 @@ module x68k_next_top #(
     opm_ce[0] <= div_snd2 == 4'd9;
     opm_ce[1] <= div_opm == 5'd19;
     sys_ce   <= &div_sys;
-    mpu_cep  <=  div_sys[1] & div_sys[0];
-    mpu_cen  <= !div_sys[1] & div_sys[0];
+    if (&div_sys) turbo_q <= cpu_turbo;
+    mpu_cep  <= turbo_q ?  div_sys[0] : ( div_sys[1] & div_sys[0]);
+    mpu_cen  <= turbo_q ? !div_sys[0] : (!div_sys[1] & div_sys[0]);
     snd_ce   <= snd_clockmode ? (div_snd2 == 4'd9) : (div_snd == 4'd4);
   end
 
@@ -335,7 +339,7 @@ module x68k_next_top #(
     .mist_buffaddr(d_baddr), .mist_buffdout(d_bdout), .mist_buffwr(d_bwr), .mist_buffdin(d_bdin),
     .core_release(disk_release), .dbg_code(disk_code), .dbg_retries(disk_retries),
     .osd_we, .osd_addr, .osd_wdata, .osd_on, .menu_btn(drv_btn_held), .menu_kbd, .menu_kev, .menu_key,
-    .joy({joy1, joy0}), .sram_ld, .sram_st, .sram_wr, .hdmi_audio, .midi_en);
+    .joy({joy1, joy0}), .sram_ld, .sram_st, .sram_wr, .hdmi_audio, .midi_en, .turbo(cpu_turbo));
 
   // ================================================================================================ the core
   wire [7:0]  v_r, v_g, v_b;

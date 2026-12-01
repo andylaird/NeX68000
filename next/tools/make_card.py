@@ -28,7 +28,7 @@ import struct
 from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
-VERSION = "1.1"
+VERSION = "1.2"
 CG_SIZE, IPL_SIZE = 0xC0000, 0x20000
 CG_PAGE, IPL_PAGE = 192, 240
 
@@ -81,7 +81,9 @@ def main():
            "; and sound. Without either line the Next's own HDMISound setting (CONFIG.INI hdmisound) decides.",
            ";hdmi=dvi",
            "; MIDI out on the expansion connector (the MIDI board; off unless midi=on): see the README, section 9",
-           ";midi=on"]
+           ";midi=on",
+           "; CPU turbo: the 68000 at 20 MHz instead of 10 (off unless turbo=on; some games run too fast)",
+           ";turbo=on"]
     for d in ("FDD", "HDD"):
         (args.out / d).mkdir(exist_ok=True)
     sram = args.out / "SRAM.DAT"

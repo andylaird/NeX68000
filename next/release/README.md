@@ -1,4 +1,4 @@
-# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.1
+# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.2
 
 The Sharp X68000 computer, on the ZX Spectrum Next. It is the [MiSTer X68000 core](https://github.com/MiSTer-devel/X68000_MiSTer)
 (itself a port of Puu-san's X68000 FPGA core) made to fit the Next's FPGA and memory, with the Next's own keyboard,
@@ -56,11 +56,14 @@ X68000 XVI), rename it to `IPLROM.DAT`.
 - **Fragmentation:** an image may be in at most 16 pieces on the card (floppies) or 32 (hard disks). Images copied onto
   a freshly formatted card are in one piece. If an image is refused, copy it again (or defragment the card).
 - Up to 80 images per folder appear in the Next's file selector; the disk menu (below) lists up to 256.
+- The Next's file selector shows **every** file in the folder, of any type. If you pick one that isn't an image for
+  that drive (`.XDF` / `.DIM` for a floppy, `.HDS` for the SCSI disk, `.HDF` for the SASI disk), the drive is left
+  empty. Keeping only images in `FDD/` and `HDD/` keeps the lists short.
 
 ## 4. Start it
 
 Install the core in a slot as for any extra core: hold **C** during a hard reset to open the Next's cores menu,
-press SPACE on a free slot, pick **Sharp X68000 1.1**, ENTER to install it, then ENTER to run it. (After you
+press SPACE on a free slot, pick **Sharp X68000 1.2**, ENTER to install it, then ENTER to run it. (After you
 replace `core3.bit` with a newer one, the menu offers to update the slot.) From NextBASIC, `.CORE X68000` starts it too.
 
 The firmware then asks for four images in turn: **floppy disk 0**, **floppy disk 1**, **SCSI hard disk** and
@@ -158,6 +161,11 @@ permanent, put the line in `core.cfg` (remove the `;` in front of the example li
 |---|---|---|
 | HDMI SOUND | `hdmi=hdmi` (picture and sound) or `hdmi=dvi` (picture only) | The Next's own HDMI sound setting |
 | MIDI OUT | `midi=on` or `midi=off` | Off |
+| CPU TURBO | `turbo=on` or `turbo=off` | Off |
+
+**CPU TURBO** runs the 68000 at 20 MHz instead of 10 MHz; everything else (sound, timers, video) keeps its speed.
+It makes slow software faster, but games that time themselves by the CPU's speed run too fast or misbehave: turn it
+off for those. It takes effect at once, without a reset.
 
 The X68000's own settings (memory size, boot device, key repeat, a hard disk's SxSI driver; also games' saves) live in
 its battery-backed memory. Leave the memory size at 2 MB (the core's default): `SWITCH.X` can set a larger size,
@@ -208,6 +216,7 @@ MIDI in is not supported.
 | Nothing on screen, or "error" text on a blank screen | Check `IPLROM.DAT` (128 KB) and `CGROM.DAT` (768 KB) are in `/MACHINES/X68000`, with those names |
 | The "insert a disk" screen | No bootable disk chosen: open the disk menu and insert one, or restart the core and pick images |
 | "CAN'T USE THAT IMAGE" in the disk menu | The image is in too many pieces on the card: copy it again, or defragment |
+| A drive is empty although you picked a file at start-up | The file isn't an image for that drive (its extension: see section 3), or it is in too many pieces |
 | Noise in the HDMI picture's borders on a monitor | A DVI monitor: set `hdmi=dvi` |
 | A game has no music on its MIDI setting | MIDI OUT is off (default): turn it on and reset; check the adapter |
 | Settings lost after updating | `SRAM.DAT` was overwritten by the release's empty one |

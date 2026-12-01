@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2
+
+- CPU turbo: the 68000 at 20 MHz instead of 10 MHz, as MiSTer's turbo. Off by default; `turbo=on` in `core.cfg`, or
+  CPU TURBO on the disk menu's OPTIONS page (takes effect at once).
+- The Next's file selector lists every file in `FDD/` and `HDD/`. A file of the wrong type for the drive (anything
+  but `.XDF` / `.DIM` for a floppy, `.HDS` for the SCSI disk, `.HDF` for the SASI disk) is now refused and the drive
+  left empty, instead of being mounted as a disk.
+- The `README.txt` notes are gone from `FDD/` and `HDD/` (the file selector offered them as disks); the folders are
+  empty in the release. The main README covers them.
+- Upgrading from 1.1: copy the new `core3.bit`; delete `README.txt` from your `FDD/` and `HDD/` folders. Your
+  `core.cfg` keeps working (the new one only adds a commented `;turbo=on` example). From 1.0: see 1.1's note as well.
+
 ## 1.1
 
 - A SASI hard disk (`.HDF`, in `HDD/`) as well as the SCSI one: a fourth picker when the core starts, **SASI hard

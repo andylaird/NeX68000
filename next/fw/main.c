@@ -27,9 +27,11 @@
 #define MENU_KEY    IO(0x4C)        // r: bit 31 a Next key pressed (cleared by reading), bits 5-0 its number
 #define JOY         IO(0x50)        // r: pad 1 (15-0), pad 2 (31-16): 0 up 1 down 2 left 3 right 4 A 5 B 6 C 7 START
 #define SRAM_CTRL   IO(0x54)        // w: bit 0 load the battery SRAM, bit 1 save it; r: bit 0 the 68000 wrote it
-#define OPTIONS     IO(0x58)        // bit 0: HDMI with audio (1) or plain DVI (0); bit 1: the MIDI board present
+#define OPTIONS     IO(0x58)        // bit 0: HDMI with audio (1) or plain DVI (0); bit 1: the MIDI board present;
+                                    // bit 2: CPU turbo (the 68000 at 20 MHz)
 #define OPT_HDMI    1u
 #define OPT_MIDI    2u
+#define OPT_TURBO   4u
 #define OSD         ((volatile uint8_t *)0xC000)   // the overlay: characters 000-1FF (32 x 16), font 200-7FF
 
 #define CS_ON   1u
@@ -44,13 +46,15 @@
 #define LIST_WORD   0x1F4000u       // page 250: the disk menu's file list, 16 bytes ("NAME.EXT") per file
 #define CG_WORD     0x180000u       // the CG ROM (F00000); its 8 x 16 font is at F3A800
 
-// the drives served: core slot, picker (userfile line) index, folder under the core's directory, name offset
-struct drive { uint8_t slot, picker; char dir[12]; uint8_t name_off; };
+// the drives served: core slot, picker (userfile line) index, folder under the core's directory, name offset, the
+// image extensions the drive takes (one or two, 3 characters each). The KS3 firmware's file selector lists every file
+// in the folder, so a chosen file of another type is refused, and the drive stays empty.
+struct drive { uint8_t slot, picker; char dir[12]; uint8_t name_off; char ext[7]; };
 static const struct drive drives[] = {
-    { 0, 0, "FDD        ",  0 },     // FDD0
-    { 1, 1, "FDD        ", 16 },     // FDD1
-    { 4, 2, "HDD        ", 32 },     // SxSI hard disk 1 (HDS)
-    { 2, 3, "HDD        ", 48 },     // SASI hard disk (HDF): the XDF path's SASI target 0; the IPL boots it itself
+    { 0, 0, "FDD        ",  0, "XDFDIM" },   // FDD0
+    { 1, 1, "FDD        ", 16, "XDFDIM" },   // FDD1
+    { 4, 2, "HDD        ", 32, "HDS" },      // SxSI hard disk 1
+    { 2, 3, "HDD        ", 48, "HDF" },      // SASI hard disk: the XDF path's SASI target 0; the IPL boots it itself
 };
 #define NDRIVES (sizeof drives / sizeof drives[0])
 #define SRAM_DRV    NDRIVES         // the battery SRAM: /MACHINES/<dir>/SRAM.DAT (16 KB) in the core's slot 3
@@ -373,10 +377,24 @@ static void mount_pulse(uint32_t slot, uint32_t size)
     wait_us(1000);
 }
 static char cur_name[2][13];        // the floppies' images, for the menu
-// mount fname ("NAME.EXT") in drive d; returns find_image's result (> 0 mounted)
+// fname ("NAME.EXT") has one of drive dv's extensions (either case)
+static int ext_ok(const struct drive *dv, const char *fname)
+{
+    const char *e = fname;
+    while (*e && *e != '.') e++;
+    if (!*e++) return 0;
+    for (int k = 0; k < 6 && dv->ext[k]; k += 3) {
+        int i = 0;
+        while (i < 3 && (e[i] & ~0x20) == dv->ext[k + i]) i++;
+        if (i == 3 && !e[3]) return 1;
+    }
+    return 0;
+}
+// mount fname ("NAME.EXT") in drive d; returns find_image's result (> 0 mounted), or -4 not an image for this drive
 static int mount_drive(unsigned d, const char *fname)
 {
     const struct drive *dv = &drives[d];
+    if (!ext_ok(dv, fname)) return -4;
     uint32_t size;
     int r = find_image(core_dir(dv->dir), fname, &size, exts + EXT_BASE(d), EXT_MAX(d));
     if (r <= 0) return r;
@@ -421,7 +439,8 @@ static void sram_load(void)
 //   EDID can't be read on this board, so: core.cfg's "hdmi=dvi" or "hdmi=hdmi", else the Next's own HDMISound setting
 //   (CONFIG.INI hdmisound, the KS3 firmware's config block +6: 1 yes, 0 no).
 //   The MIDI board (MIDI out on the expansion connector's A15): off unless core.cfg says "midi=on".
-// The KS3 firmware ignores both lines.
+//   CPU turbo (the 68000 at 20 MHz instead of 10): off unless core.cfg says "turbo=on".
+// The KS3 firmware ignores these lines.
 static uint32_t opts;
 static int match(const char *ln, const char *w)
 {
@@ -450,6 +469,8 @@ static void options_setup(void)
                 if (match(ln, "hdmi=hdmi")) opts |= OPT_HDMI;
                 if (match(ln, "midi=on")) opts |= OPT_MIDI;
                 if (match(ln, "midi=off")) opts &= ~OPT_MIDI;
+                if (match(ln, "turbo=on")) opts |= OPT_TURBO;
+                if (match(ln, "turbo=off")) opts &= ~OPT_TURBO;
                 col = 0;
             } else if (col < 9) ln[col++] = (ch >= 'A' && ch <= 'Z') ? ch + 32 : ch;
         }
@@ -460,7 +481,8 @@ static void options_setup(void)
 // DEBUG codes: 10 started, 20 config found, 30 SD card ready, 40 FAT mounted;
 // E0 no config block, E1-E3 SD init (no CMD0 reply, CMD8 echo, ACMD41 timeout), E4-E6 FAT (read, signature, sector);
 // at the end: 1 0 f n mmmm (80-BF): f an image was refused (more fragments than its extents, or its cluster chain
-// ends early), n a chosen image was not found, mmmm the drives mounted (bit 0 FDD0, 1 FDD1, 2 SxSI, 3 SASI)
+// ends early), n a chosen file was not found or is not an image for its drive (its extension), mmmm the drives
+// mounted (bit 0 FDD0, 1 FDD1, 2 SxSI, 3 SASI)
 static void mount_all(void)
 {
     DEBUG = 0x10;
@@ -569,10 +591,12 @@ static void menu_draw(unsigned drv, int cur, int top)
         osd_put(6, 16, (opts & OPT_HDMI) ? "ON " : "OFF", cur == 0);
         osd_put(7, 3, "MIDI OUT", cur == 1);
         osd_put(7, 16, (opts & OPT_MIDI) ? "ON " : "OFF", cur == 1);
-        osd_put(9, 3, "HDMI SOUND OFF FOR A", 0);
-        osd_put(10, 3, "DVI MONITOR. MIDI: RESET", 0);
-        osd_put(11, 3, "OR RESTART THE GAME AFTER", 0);
-        osd_put(12, 3, "CHANGING IT.", 0);
+        osd_put(8, 3, "CPU TURBO", cur == 2);
+        osd_put(8, 16, (opts & OPT_TURBO) ? "ON " : "OFF", cur == 2);
+        osd_put(10, 3, "HDMI SOUND OFF FOR A DVI", 0);
+        osd_put(11, 3, "MONITOR. MIDI: RESET AFTER", 0);
+        osd_put(12, 3, "CHANGING IT. TURBO: 20 MHZ,", 0);
+        osd_put(13, 3, "SOME GAMES RUN TOO FAST.", 0);
         osd_row(14, "ENTER change   SPACE drive", 0);
         osd_row(15, "BREAK close", 0);
         return;
@@ -632,7 +656,7 @@ static void menu(void)
         if (act < 0) continue;
         if (act == K_BREAK) break;
         if (act == K_ENTER && drv == 2) {               // the options: change the one under the cursor
-            opts ^= cur ? OPT_MIDI : OPT_HDMI;
+            opts ^= 1u << cur;                          // the rows in bit order: HDMI, MIDI, turbo
             OPTIONS = opts;
             menu_draw(drv, cur, top);
             continue;
@@ -648,7 +672,7 @@ static void menu(void)
         }
         if (act == K_SPACE) { drv = drv == 2 ? 0 : drv + 1; if (drv == 2 || cur > last) cur = top = 0; }
         if (act == K_UP && cur > 0) cur--;
-        if (act == K_DOWN && cur < (drv == 2 ? 1 : last)) cur++;
+        if (act == K_DOWN && cur < (drv == 2 ? 2 : last)) cur++;
         if (act == K_LEFT && drv < 2) cur = cur > ROWS ? cur - ROWS : 0;
         if (act == K_RIGHT && drv < 2) cur = cur + ROWS < last ? cur + ROWS : last;
         if (cur < top) top = cur;
