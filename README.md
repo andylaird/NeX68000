@@ -1,10 +1,10 @@
-# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.0 Beta
+# Sharp X68000 for the ZX Spectrum Next (KS3) — 1.0
 
 The Sharp X68000 computer, on the ZX Spectrum Next. It is the [MiSTer X68000 core](https://github.com/MiSTer-devel/X68000_MiSTer)
 (itself a port of Puu-san's X68000 FPGA core) made to fit the Next's FPGA and memory, with the Next's own keyboard,
 joystick ports, SD card, VGA and HDMI.
 
-**Status: beta.** It boots Human68k from floppy and hard disk images and runs games, with sound. Please report problems.
+It boots Human68k from floppy and hard disk images and runs games, with sound. Please report problems.
 
 The emulated X68000 has **2 MB of main memory**: all that fits in the Next's SRAM beside the video memory and ROMs.
 Software that needs more memory won't run.
@@ -28,6 +28,7 @@ Copy this repository's `MACHINES/X68000` folder to the SD card, as `/MACHINES/X6
 | `core3.bit` | The core |
 | `core.cfg` | What the Next's firmware loads and asks for when the core starts, and the core's settings |
 | `SRAM.DAT` | The X68000's battery-backed settings memory (the core saves to it) |
+| `core.nxi` | The picture of the X68000 the Next's firmware shows for the core |
 | `FDD/` | Put floppy images here |
 | `HDD/` | Put hard disk images here |
 
@@ -57,7 +58,7 @@ X68000 XVI), rename it to `IPLROM.DAT`.
 ## 4. Start it
 
 Install the core in a slot as for any extra core: hold **C** during a hard reset to open the Next's cores menu,
-press SPACE on a free slot, pick **Sharp X68000 1.0 Beta**, ENTER to install it, then ENTER to run it. (After you
+press SPACE on a free slot, pick **Sharp X68000 1.0**, ENTER to install it, then ENTER to run it. (After you
 replace `core3.bit` with a newer one, the menu offers to update the slot.) From NextBASIC, `.CORE X68000` starts it too.
 
 The firmware then asks for three images in turn: **floppy disk 0**, **floppy disk 1** and **SCSI hard disk**. Pick

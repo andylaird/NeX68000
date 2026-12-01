@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0
+
+- `core.nxi`: a picture of the X68000 for the Next's firmware to show for the core.
+- The core itself (`core3.bit`) is the 1.0 Beta's.
+
 ## 1.0 Beta
 
 First release.

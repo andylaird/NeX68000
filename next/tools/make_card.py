@@ -28,7 +28,7 @@ import struct
 from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
-VERSION = "1.0 Beta"
+VERSION = "1.0"
 CG_SIZE, IPL_SIZE = 0xC0000, 0x20000
 CG_PAGE, IPL_PAGE = 192, 240
 

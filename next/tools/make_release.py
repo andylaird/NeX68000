@@ -1,11 +1,13 @@
 """Assemble a release of the X68000 core for the ZX Spectrum Next: this port's sources (not the upstream core), the
 licence and credits, and a ready-to-copy MACHINES/X68000 folder with the bitstream. No ROMs.
 
-Usage: python next/tools/make_release.py --bit core3.bit [--out DIR] [--rom-check DIR]
+Usage: python next/tools/make_release.py --bit core3.bit [--out DIR] [--rom-check DIR] [--nxi-image PNG]
   --bit        the bitstream to release (a tested build, e.g. next/build/bits/core3_release_8_midi_opts_43.bit)
   --out        default release/X68000-Next-<version> under the project (replaced if it exists), and a .zip of it
   --rom-check  a folder of X68000 ROM files (IPL, CG, boot.rom) to prove absent: every file in the release and every
                memory image the build put into the bitstream is searched for pieces of them
+  --nxi-image  the machine's picture (a transparent PNG) that make_nxi.py turns into MACHINES/X68000/core.nxi, the
+               picture the firmware shows for the core (default image/image.png)
 
 The release's text files (README.md, BUILDING.md, CREDITS.md, CHANGELOG.md, .gitignore, the FDD / HDD notes) are kept
 in next/release/; LICENSE is the GPL-3.0 text from the upstream core.
@@ -19,7 +21,7 @@ from pathlib import Path
 
 NEXT = Path(__file__).resolve().parent.parent
 PROJ = NEXT.parent
-VERSION = "1.0 Beta"
+VERSION = "1.0"
 
 # what goes in: (glob relative to the project, recursive)
 SOURCES = [
@@ -80,6 +82,7 @@ def main():
     ap.add_argument("--bit", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=PROJ / "release" / f"X68000-Next-{VERSION.replace(' ', '-')}")
     ap.add_argument("--rom-check", type=Path)
+    ap.add_argument("--nxi-image", type=Path, default=PROJ / "image" / "image.png")
     args = ap.parse_args()
     out = args.out
     if out.exists():
@@ -103,6 +106,9 @@ def main():
     shutil.copyfile(args.bit, m / "core3.bit")
     subprocess.run([sys.executable, "-I", str(NEXT / "tools" / "make_card.py"), "--new-cfg",
                     "--out", str(m)], check=True)
+    # not -I: make_nxi.py needs Pillow and numpy, which may be in the user's site-packages
+    subprocess.run([sys.executable, str(NEXT / "tools" / "make_nxi.py"), str(args.nxi_image),
+                    "--out", str(m / "core.nxi")], check=True)
     shutil.copyfile(NEXT / "release" / "FDD_README.txt", m / "FDD" / "README.txt")
     shutil.copyfile(NEXT / "release" / "HDD_README.txt", m / "HDD" / "README.txt")
     print(f"copied {n} source files")
